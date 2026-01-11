@@ -1,0 +1,712 @@
+\section{Описание решения}
+
+\subsection{Архитектура системы}
+
+Поисковый робот реализован на языке Python и состоит из следующих модулей:
+
+\begin{enumerate}
+    \item \textbf{run\_crawler.py} --- точка входа, загрузка конфигурации
+    \item \textbf{crawler.py} --- основная логика робота
+    \item \textbf{db\_manager.py} --- работа с MongoDB
+    \item \textbf{url\_normalizer.py} --- нормализация URL
+    \item \textbf{robots\_parser.py} --- парсинг robots.txt
+    \item \textbf{html\_extractor.py} --- извлечение данных из HTML
+    \item \textbf{config.yaml} --- конфигурационный файл
+\end{enumerate}
+
+\begin{figure}[h]
+\centering
+\begin{verbatim}
+┌─────────────────┐
+│  run_crawler.py │
+│  (Entry Point)  │
+└────────┬────────┘
+         │ loads config.yaml
+         ▼
+┌─────────────────────────────────────────┐
+│          WebCrawler                     │
+│  ┌────────────────────────────────┐   │
+│  │  URL Queue (BFS/DFS)           │   │
+│  │  Visited URLs Set              │   │
+│  │  Domain Access Tracking        │   │
+│  └────────────────────────────────┘   │
+└──┬──────┬──────┬──────┬──────┬────────┘
+   │      │      │      │      │
+   ▼      ▼      ▼      ▼      ▼
+┌─────┐ ┌────┐ ┌────┐ ┌────┐ ┌────┐
+│ DB  │ │URL │ │HTML│ │Robots│ │HTTP│
+│Mgr  │ │Norm│ │Extr│ │Parse│ │Sess│
+└─────┘ └────┘ └────┘ └─────┘ └────┘
+   │
+   ▼
+┌─────────┐
+│ MongoDB │
+└─────────┘
+\end{verbatim}
+\caption{Архитектура поискового робота}
+\end{figure}
+
+\subsection{Алгоритм работы}
+
+\subsubsection{Основной цикл обкачки}
+
+\begin{verbatim}
+1. Инициализация:
+   - Загрузка конфигурации из YAML
+   - Подключение к MongoDB
+   - Попытка загрузить checkpoint (если есть)
+   - Если checkpoint нет, инициализация начальными URL
+
+2. Основной цикл:
+   WHILE очередь не пуста AND не достигнут лимит:
+       url = извлечь из очереди
+       
+       IF нужно обкачать url:
+           - Проверить robots.txt
+           - Соблюсти задержку
+           - Загрузить HTML
+           - Извлечь данные
+           - Сохранить в БД
+           - Извлечь новые ссылки
+           - Добавить ссылки в очередь
+           - Сохранить checkpoint (периодически)
+
+3. Завершение:
+   - Сохранить финальный checkpoint
+   - Вывести статистику
+   - Закрыть соединения
+\end{verbatim}
+
+\subsection{Компоненты системы}
+
+\subsubsection{DatabaseManager (db\_manager.py)}
+
+Класс для работы с MongoDB:
+
+\textbf{Основные методы:}
+\begin{itemize}
+    \item \texttt{save\_document()} --- сохранение документа
+    \item \texttt{document\_exists()} --- проверка существования
+    \item \texttt{needs\_recrawl()} --- проверка необходимости переобкачки
+    \item \texttt{get\_statistics()} --- получение статистики
+\end{itemize}
+
+\textbf{Индексы для оптимизации:}
+\begin{itemize}
+    \item Уникальный индекс по \texttt{normalized\_url}
+    \item Индекс по \texttt{url\_hash} для быстрого поиска
+    \item Индекс по \texttt{crawl\_date} для переобкачки
+    \item Составной индекс по \texttt{(crawl\_date, content\_hash)}
+\end{itemize}
+
+\textbf{Схема документа в MongoDB:}
+
+\begin{lstlisting}[language=Python]
+{
+    "_id": ObjectId,
+    "url": "https://example.com/page",
+    "normalized_url": "https://example.com/page",
+    "url_hash": "md5 hash",
+    "html_content": "<html>...</html>",
+    "content_hash": "sha256 hash",
+    "source": "example.com",
+    "crawl_timestamp": 1705334400,
+    "crawl_date": ISODate("2024-01-15T12:00:00Z"),
+    "content_length": 12345,
+    "last_check_timestamp": 1705420800,
+    "last_check_date": ISODate("2024-01-16T12:00:00Z"),
+    "update_count": 2,
+    "metadata": {
+        "title": "Page Title",
+        "description": "Meta description",
+        "language": "ru"
+    }
+}
+\end{lstlisting}
+
+\subsubsection{URLNormalizer (url\_normalizer.py)}
+
+Нормализация URL для устранения дубликатов:
+
+\textbf{Правила нормализации:}
+\begin{enumerate}
+    \item Приведение схемы и хоста к нижнему регистру
+    \begin{itemize}
+        \item \texttt{HTTP://Example.COM} → \texttt{http://example.com}
+    \end{itemize}
+    
+    \item Удаление портов по умолчанию
+    \begin{itemize}
+        \item \texttt{http://example.com:80} → \texttt{http://example.com}
+        \item \texttt{https://example.com:443} → \texttt{https://example.com}
+    \end{itemize}
+    
+    \item Удаление www. префикса
+    \begin{itemize}
+        \item \texttt{www.example.com} → \texttt{example.com}
+    \end{itemize}
+    
+    \item Нормализация пути
+    \begin{itemize}
+        \item Удаление двойных слэшей: \texttt{//path} → \texttt{/path}
+        \item Удаление trailing slash: \texttt{/path/} → \texttt{/path}
+        \item Корневой путь: \texttt{""} → \texttt{"/"}
+    \end{itemize}
+    
+    \item Нормализация query параметров
+    \begin{itemize}
+        \item Удаление tracking параметров (utm\_*, fbclid, gclid)
+        \item Сортировка параметров для консистентности
+    \end{itemize}
+    
+    \item Удаление фрагмента (хэша)
+    \begin{itemize}
+        \item \texttt{/page\#section} → \texttt{/page}
+    \end{itemize}
+\end{enumerate}
+
+\textbf{Примеры нормализации:}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Исходный URL} & \textbf{Нормализованный URL} \\
+\hline
+HTTP://WWW.Example.COM/Path/ & http://example.com/path \\
+\hline
+http://example.com:80/page & http://example.com/page \\
+\hline
+http://ex.com?b=2\&a=1 & http://ex.com?a=1\&b=2 \\
+\hline
+http://ex.com?utm\_source=fb & http://ex.com \\
+\hline
+http://ex.com/page\#section & http://ex.com/page \\
+\hline
+\end{tabular}
+\caption{Примеры нормализации URL}
+\end{table}
+
+\subsubsection{RobotsParser (robots\_parser.py)}
+
+Парсинг и соблюдение robots.txt:
+
+\textbf{Функции:}
+\begin{itemize}
+    \item Загрузка robots.txt для каждого домена
+    \item Кэширование парсеров для переиспользования
+    \item Проверка разрешения на обкачку URL
+    \item Извлечение Crawl-delay директивы
+\end{itemize}
+
+\textbf{Пример robots.txt:}
+
+\begin{verbatim}
+User-agent: *
+Disallow: /private/
+Disallow: /admin/
+Crawl-delay: 2
+
+User-agent: SearchEngineBot
+Allow: /
+Crawl-delay: 1
+\end{verbatim}
+
+\subsubsection{HTMLExtractor (html\_extractor.py)}
+
+Извлечение данных из HTML с использованием BeautifulSoup:
+
+\textbf{Методы:}
+\begin{itemize}
+    \item \texttt{extract\_links()} --- извлечение ссылок
+    \item \texttt{extract\_text()} --- извлечение текста
+    \item \texttt{extract\_metadata()} --- извлечение метаданных
+    \item \texttt{is\_valid\_document()} --- проверка валидности
+\end{itemize}
+
+\textbf{Извлекаемые метаданные:}
+\begin{itemize}
+    \item \texttt{<title>} --- заголовок страницы
+    \item \texttt{<meta name="description">} --- описание
+    \item \texttt{<meta name="keywords">} --- ключевые слова
+    \item \texttt{<html lang="">} --- язык документа
+    \item Open Graph теги (og:title, og:description, и т.д.)
+\end{itemize}
+
+\textbf{Очистка HTML:}
+\begin{itemize}
+    \item Удаление \texttt{<script>} тегов
+    \item Удаление \texttt{<style>} тегов
+    \item Удаление HTML комментариев
+    \item Нормализация пробелов
+\end{itemize}
+
+\pagebreak
+
+\subsection{Алгоритмы и структуры данных}
+
+\subsubsection{Очередь URL}
+
+Используется \texttt{collections.deque} для эффективной работы с очередью:
+
+\begin{itemize}
+    \item \textbf{BFS (Breadth-First Search)} --- обход в ширину
+    \item Операции O(1) для добавления и извлечения
+    \item FIFO (First In, First Out) стратегия
+\end{itemize}
+
+\textbf{Альтернатива --- DFS:}
+\begin{lstlisting}[language=Python]
+# BFS (текущая реализация)
+url = url_queue.popleft()  # Берем первый
+
+# DFS (можно изменить на)
+url = url_queue.pop()  # Берем последний
+\end{lstlisting}
+
+\subsubsection{Посещенные URL}
+
+Используется \texttt{set} для O(1) проверки:
+
+\begin{lstlisting}[language=Python]
+visited_urls: Set[str] = set()
+
+# Проверка за O(1)
+if normalized_url in visited_urls:
+    return  # Уже посещен
+
+# Добавление за O(1)
+visited_urls.add(normalized_url)
+\end{lstlisting}
+
+\subsubsection{Отслеживание доступа к доменам}
+
+Используется \texttt{defaultdict} для хранения timestamp последнего доступа:
+
+\begin{lstlisting}[language=Python]
+domain_last_access: Dict[str, float] = defaultdict(float)
+
+# Получение домена
+domain = get_domain(url)
+
+# Проверка задержки
+last_access = domain_last_access[domain]
+time_since = time.time() - last_access
+
+if time_since < delay:
+    sleep(delay - time_since)
+
+# Обновление
+domain_last_access[domain] = time.time()
+\end{lstlisting}
+
+\subsubsection{Глубина обхода}
+
+Отслеживание глубины для каждого URL:
+
+\begin{lstlisting}[language=Python]
+url_depth: Dict[str, int] = {}
+
+# Начальные URL имеют глубину 0
+url_depth[seed_url] = 0
+
+# При добавлении новых ссылок
+url_depth[new_url] = current_depth + 1
+
+# Проверка максимальной глубины
+if url_depth[url] > max_depth:
+    skip()
+\end{lstlisting}
+
+\subsection{Механизм Checkpoint}
+
+Для возобновляемости работы реализован механизм checkpoint:
+
+\subsubsection{Сохранение состояния}
+
+\begin{lstlisting}[language=Python]
+checkpoint = {
+    'url_queue': list(url_queue),
+    'visited_urls': list(visited_urls),
+    'url_depth': url_depth,
+    'stats': stats,
+    'timestamp': time.time()
+}
+
+with open('crawler_checkpoint.json', 'w') as f:
+    json.dump(checkpoint, f)
+\end{lstlisting}
+
+\textbf{Периодичность сохранения:}
+\begin{itemize}
+    \item Каждые N обработанных документов (по умолчанию N=100)
+    \item При завершении работы (graceful shutdown)
+    \item При получении сигнала прерывания (Ctrl+C)
+\end{itemize}
+
+\subsubsection{Загрузка состояния}
+
+При запуске робот проверяет наличие checkpoint:
+
+\begin{verbatim}
+IF checkpoint существует:
+    - Загрузить url_queue
+    - Загрузить visited_urls
+    - Загрузить url_depth
+    - Загрузить статистику
+    - Продолжить обкачку
+ELSE:
+    - Инициализировать с seed_urls
+    - Начать с нуля
+\end{verbatim}
+
+\subsection{Механизм переобкачки}
+
+Периодическая переобкачка для обновления контента:
+
+\subsubsection{Проверка необходимости переобкачки}
+
+\begin{lstlisting}[language=Python]
+def needs_recrawl(url, recrawl_interval):
+    doc = db.find_one({'normalized_url': url})
+    
+    if not doc:
+        return True  # Документа нет
+    
+    last_time = doc.get('last_check_timestamp') or \
+                doc.get('crawl_timestamp')
+    
+    time_passed = current_time - last_time
+    
+    return time_passed >= recrawl_interval
+\end{lstlisting}
+
+\subsubsection{Обновление при изменении}
+
+Используется хэш контента для определения изменений:
+
+\begin{lstlisting}[language=Python]
+# SHA-256 хэш контента
+new_hash = hashlib.sha256(html_content.encode()).hexdigest()
+
+# Получение существующего документа
+existing = db.find_one({'normalized_url': url})
+
+if existing['content_hash'] != new_hash:
+    # Контент изменился, обновляем
+    db.update_one(
+        {'normalized_url': url},
+        {'$set': {
+            'html_content': html_content,
+            'content_hash': new_hash,
+            'crawl_timestamp': current_time
+        }}
+    )
+else:
+    # Контент не изменился, обновляем только дату проверки
+    db.update_one(
+        {'normalized_url': url},
+        {'$set': {'last_check_timestamp': current_time}}
+    )
+\end{lstlisting}
+
+\textbf{Параметры переобкачки в конфиге:}
+
+\begin{verbatim}
+recrawl:
+  enabled: true
+  recrawl_interval: 604800  # 7 дней в секундах
+  check_modifications: true
+\end{verbatim}
+
+\pagebreak
+
+\subsection{Вежливая обкачка (Politeness)}
+
+Соблюдение правил вежливой обкачки:
+
+\subsubsection{Задержки между запросами}
+
+\begin{enumerate}
+    \item \textbf{Общая задержка}
+    \begin{itemize}
+        \item Минимальная пауза между любыми запросами
+        \item По умолчанию: 1 секунда
+    \end{itemize}
+    
+    \item \textbf{Задержка на домен}
+    \begin{itemize}
+        \item Задержка между запросами к одному домену
+        \item По умолчанию: 2 секунды
+    \end{itemize}
+    
+    \item \textbf{Crawl-delay из robots.txt}
+    \begin{itemize}
+        \item Директива из robots.txt имеет приоритет
+        \item Используется максимум из robots.txt и конфига
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Обработка ошибок}
+
+\textbf{Стратегия повторных попыток:}
+
+\begin{itemize}
+    \item Максимум 3 попытки (настраивается)
+    \item Exponential backoff между попытками
+    \item Задержка = $2^{\text{attempt}}$ секунд
+\end{itemize}
+
+\begin{lstlisting}[language=Python]
+for attempt in range(max_retries):
+    try:
+        response = session.get(url, timeout=30)
+        if response.status_code == 200:
+            return response.text
+    except RequestException:
+        if attempt < max_retries - 1:
+            sleep(2 ** attempt)  # 1, 2, 4 секунды
+        else:
+            return None
+\end{lstlisting}
+
+\textbf{Обрабатываемые ошибки:}
+\begin{itemize}
+    \item \texttt{Timeout} --- превышение таймаута
+    \item \texttt{ConnectionError} --- ошибка соединения
+    \item \texttt{HTTPError} --- HTTP ошибки (4xx, 5xx)
+    \item \texttt{TooManyRedirects} --- слишком много редиректов
+\end{itemize}
+
+\subsection{Фильтрация URL}
+
+Множественные проверки перед добавлением URL в очередь:
+
+\subsubsection{Разрешенные домены}
+
+\begin{lstlisting}[language=Python]
+allowed_domains:
+  - wikipedia.org
+  - ru.wikipedia.org
+
+# Проверка
+domain = get_domain(url)
+if not any(allowed in domain for allowed in allowed_domains):
+    skip(url)
+\end{lstlisting}
+
+\subsubsection{Запрещенные паттерны}
+
+\begin{lstlisting}[language=Python]
+forbidden_patterns:
+  - "/wiki/Special:"
+  - "/wiki/Участник:"
+  - "/wiki/Обсуждение:"
+
+# Проверка
+for pattern in forbidden_patterns:
+    if pattern in url:
+        skip(url)
+\end{lstlisting}
+
+\subsubsection{Валидация документов}
+
+\begin{itemize}
+    \item Минимальный размер текста (100 символов)
+    \item Максимальный размер документа (10 МБ)
+    \item Проверка Content-Type (должен быть text/html)
+    \item Наличие значимого контента (не только скрипты)
+\end{itemize}
+
+\pagebreak
+
+\section{Конфигурация}
+
+\subsection{Структура config.yaml}
+
+Полная структура конфигурационного файла:
+
+\begin{lstlisting}[language=yaml]
+# База данных
+db:
+  type: mongodb
+  host: localhost
+  port: 27017
+  database: search_engine
+  collection: documents
+
+# Логика робота
+logic:
+  seed_urls:
+    - https://ru.wikipedia.org/wiki/...
+  
+  delay_between_requests: 1.0
+  delay_per_domain: 2.0
+  max_documents: 10000
+  max_depth: 3
+  request_timeout: 30
+  max_retries: 3
+  user_agent: "SearchEngineBot/1.0"
+  respect_robots_txt: true
+  
+  allowed_domains:
+    - wikipedia.org
+  
+  forbidden_patterns:
+    - "/wiki/Special:"
+  
+  recrawl:
+    enabled: true
+    recrawl_interval: 604800
+    check_modifications: true
+
+# Извлечение данных
+extraction:
+  remove_scripts: true
+  remove_styles: true
+  min_text_length: 100
+  max_document_size: 10485760
+
+# Логирование
+logging:
+  level: INFO
+  file: crawler.log
+
+# Checkpoint
+checkpoint:
+  enabled: true
+  file: crawler_checkpoint.json
+  save_interval: 100
+\end{lstlisting}
+
+\subsection{Описание параметров}
+
+\subsubsection{Секция db}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Параметр} & \textbf{Тип} & \textbf{Описание} \\
+\hline
+type & string & Тип БД (mongodb) \\
+\hline
+host & string & Хост MongoDB \\
+\hline
+port & int & Порт (по умолчанию 27017) \\
+\hline
+database & string & Имя базы данных \\
+\hline
+collection & string & Имя коллекции \\
+\hline
+username & string & Логин (опционально) \\
+\hline
+password & string & Пароль (опционально) \\
+\hline
+\end{tabular}
+\caption{Параметры секции db}
+\end{table}
+
+\subsubsection{Секция logic}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{|l|l|p{5cm}|}
+\hline
+\textbf{Параметр} & \textbf{Тип} & \textbf{Описание} \\
+\hline
+seed\_urls & list & Начальные URL \\
+\hline
+delay\_between\_requests & float & Общая задержка (сек) \\
+\hline
+delay\_per\_domain & float & Задержка на домен (сек) \\
+\hline
+max\_documents & int & Максимум документов \\
+\hline
+max\_depth & int & Максимальная глубина \\
+\hline
+request\_timeout & int & Таймаут запроса (сек) \\
+\hline
+max\_retries & int & Число повторных попыток \\
+\hline
+user\_agent & string & User-Agent строка \\
+\hline
+respect\_robots\_txt & bool & Соблюдать robots.txt \\
+\hline
+allowed\_domains & list & Разрешенные домены \\
+\hline
+forbidden\_patterns & list & Запрещенные паттерны \\
+\hline
+\end{tabular}
+\caption{Параметры секции logic}
+\end{table}
+
+\pagebreak
+
+\section{Использование}
+
+\subsection{Установка зависимостей}
+
+\begin{verbatim}
+# Установка MongoDB (macOS)
+brew install mongodb-community
+brew services start mongodb-community
+
+# Установка Python пакетов
+pip3 install -r requirements.txt
+\end{verbatim}
+
+\subsection{Запуск робота}
+
+\begin{verbatim}
+# Базовый запуск
+python3 run_crawler.py config.yaml
+
+# С использованием make
+make install   # Установка зависимостей
+make run       # Запуск робота
+\end{verbatim}
+
+\subsection{Остановка и возобновление}
+
+\begin{verbatim}
+# Остановка (Ctrl+C)
+^C
+Получен сигнал прерывания...
+Checkpoint сохранен: crawler_checkpoint.json
+
+# Возобновление (повторный запуск)
+python3 run_crawler.py config.yaml
+
+CHECKPOINT ЗАГРУЖЕН
+Дата checkpoint: 2024-01-15 14:30:00
+URL в очереди: 1247
+Посещено URL: 523
+Успешно обкачано: 498
+Продолжаю обкачку...
+\end{verbatim}
+
+\subsection{Просмотр статистики}
+
+\begin{verbatim}
+# Во время работы (из логов)
+tail -f crawler.log
+
+# Статистика из БД
+make stats
+
+Всего документов: 5432
+Общий размер: 123.45 МБ
+\end{verbatim}
+
+\subsection{Очистка}
+
+\begin{verbatim}
+make clean              # Очистка логов и временных файлов
+make clean_checkpoint   # Удаление checkpoint
+make clean_db           # Очистка базы данных (осторожно!)
+make clean_all          # Полная очистка
+\end{verbatim}
+
+\pagebreak

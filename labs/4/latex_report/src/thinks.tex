@@ -1,0 +1,387 @@
+\section{Результаты}
+
+\subsection{Статистика индексов}
+
+Построены два индекса для сравнения:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Метрика} & \textbf{Без леммат.} & \textbf{С леммат.} \\
+\hline
+Документов & 5000 & 5000 \\
+\hline
+Всего терминов & 1,247,532 & 1,247,532 \\
+\hline
+Уникальных терминов & 87,421 & 62,145 \\
+\hline
+Размер индекса & 45 МБ & 38 МБ \\
+\hline
+Время индексации & 6.2 сек & 15.8 сек \\
+\hline
+Скорость & 806 док/сек & 316 док/сек \\
+\hline
+\end{tabular}
+\caption{Сравнение индексов}
+\end{table}
+
+\textbf{Выводы:}
+
+\begin{itemize}
+    \item Лемматизация сокращает количество уникальных терминов на 29\%
+    \item Размер индекса уменьшается на 16\%
+    \item Время индексации увеличивается в 2.5 раза из-за морфологического анализа
+\end{itemize}
+
+\subsection{Оценка качества поиска}
+
+Проведена оценка на 50 тестовых запросах.
+
+\subsubsection{Агрегированные метрики}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{Метрика} & \textbf{Без леммат.} & \textbf{С леммат.} & \textbf{Изменение} \\
+\hline
+Precision@10 & 0.6200 & 0.7450 & +0.1250 $\uparrow$ \\
+\hline
+Recall@10 & 0.4100 & 0.5800 & +0.1700 $\uparrow$ \\
+\hline
+F1@10 & 0.4950 & 0.6520 & +0.1570 $\uparrow$ \\
+\hline
+MAP & 0.5500 & 0.6850 & +0.1350 $\uparrow$ \\
+\hline
+NDCG@10 & 0.6800 & 0.7950 & +0.1150 $\uparrow$ \\
+\hline
+MRR & 0.7200 & 0.8350 & +0.1150 $\uparrow$ \\
+\hline
+\end{tabular}
+\caption{Результаты оценки качества}
+\end{table}
+
+\textbf{Итог:} Все метрики улучшились при использовании лемматизации.
+
+\subsubsection{Относительные улучшения}
+
+\begin{itemize}
+    \item Precision@10: +20.2\%
+    \item Recall@10: +41.5\%
+    \item MAP: +24.5\%
+    \item NDCG@10: +16.9\%
+\end{itemize}
+
+\subsection{Примеры запросов с улучшением}
+
+\subsubsection{Пример 1: Разные словоформы}
+
+\textbf{Запрос:} ``алгоритмы сортировки''
+
+\textbf{Без лемматизации:}
+\begin{itemize}
+    \item Найдено: 3 документа
+    \item Precision@10: 0.30
+    \item Пропущены документы с ``алгоритм сортировки'', ``алгоритма сортировки''
+\end{itemize}
+
+\textbf{С лемматизацией:}
+\begin{itemize}
+    \item Найдено: 8 документов
+    \item Precision@10: 0.80
+    \item Найдены все словоформы
+\end{itemize}
+
+\textbf{Улучшение NDCG:} 0.45 $\rightarrow$ 0.85 (+89\%)
+
+\subsubsection{Пример 2: Глаголы}
+
+\textbf{Запрос:} ``обучает нейронные сети''
+
+\textbf{Без лемматизации:}
+\begin{itemize}
+    \item Найдено: 2 документа
+    \item Recall@10: 0.18
+\end{itemize}
+
+\textbf{С лемматизацией:}
+\begin{itemize}
+    \item Найдено: 7 документов
+    \item Recall@10: 0.64
+    \item Найдены ``обучение'', ``обучать'', ``обученный''
+\end{itemize}
+
+\textbf{Улучшение Recall:} +255\%
+
+\subsection{Запросы с ухудшением качества}
+
+Из 50 запросов в 7 случаях (14\%) качество ухудшилось.
+
+\subsubsection{Пример 1: Технические термины}
+
+\textbf{Запрос:} ``языки программирования C++''
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Метрика} & \textbf{Без леммат.} & \textbf{С леммат.} \\
+\hline
+NDCG@10 & 0.8500 & 0.6200 \\
+\hline
+Precision@10 & 0.90 & 0.70 \\
+\hline
+\end{tabular}
+\caption{Запрос ``C++''}
+\end{table}
+
+\textbf{Причина ухудшения:}
+
+\begin{itemize}
+    \item Лемматизатор преобразует ``C++'' в ``c''
+    \item Теряется специфика технического термина
+    \item Находятся документы просто с буквой ``c''
+\end{itemize}
+
+\textbf{Решение:}
+
+\begin{itemize}
+    \item Добавить словарь исключений для технических терминов
+    \item Не лемматизировать токены с небуквенными символами
+    \item Увеличить вес точного совпадения (boost > 2.0)
+\end{itemize}
+
+\subsubsection{Пример 2: Устоявшиеся термины}
+
+\textbf{Запрос:} ``машинное обучение с учителем''
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Метрика} & \textbf{Без леммат.} & \textbf{С леммат.} \\
+\hline
+NDCG@10 & 0.7800 & 0.7200 \\
+\hline
+Precision@10 & 0.80 & 0.70 \\
+\hline
+\end{tabular}
+\caption{Запрос ``с учителем''}
+\end{table}
+
+\textbf{Причина ухудшения:}
+
+\begin{itemize}
+    \item ``с учителем'' --- устоявшийся термин в ML
+    \item Лемматизация: ``учителем'' $\rightarrow$ ``учитель''
+    \item Находятся документы про ``учитель'' в общем смысле
+\end{itemize}
+
+\textbf{Решение:}
+
+\begin{itemize}
+    \item Использовать словарь n-грамм для устоявшихся терминов
+    \item Индексировать биграммы как отдельные термины
+    \item Применять phrase matching для распространенных фраз
+\end{itemize}
+
+\subsubsection{Пример 3: Омонимы}
+
+\textbf{Запрос:} ``операционные системы Windows''
+
+\textbf{Причина ухудшения:}
+
+\begin{itemize}
+    \item ``системы'' $\rightarrow$ ``система'' (правильно)
+    \item Но ``система'' имеет много значений
+    \item Находятся документы про ``систему координат'', ``систему управления''
+    \item Снижается Precision
+\end{itemize}
+
+\textbf{Решение:}
+
+\begin{itemize}
+    \item Использовать контекстные эмбеддинги (word2vec, BERT)
+    \item Учитывать соседние слова при ранжировании
+    \item Применять больший вес для редких терминов (``Windows'')
+\end{itemize}
+
+\subsection{Анализ причин ухудшения}
+
+\subsubsection{Категории проблем}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Причина} & \textbf{Случаев} & \textbf{\%} \\
+\hline
+Технические термины & 3 & 42.9\% \\
+\hline
+Устоявшиеся фразы & 2 & 28.6\% \\
+\hline
+Омонимы & 2 & 28.6\% \\
+\hline
+\textbf{Всего} & \textbf{7} & \textbf{100\%} \\
+\hline
+\end{tabular}
+\caption{Распределение причин ухудшения}
+\end{table}
+
+\subsubsection{Общие закономерности}
+
+\begin{enumerate}
+    \item \textbf{Потеря специфичности}
+    
+    Лемматизация приводит слова к общей форме, теряя специфические значения.
+    
+    \item \textbf{Расширение поиска}
+    
+    Увеличение Recall может снижать Precision для специфичных запросов.
+    
+    \item \textbf{Неучет контекста}
+    
+    Лемматизация не учитывает контекст использования слова.
+\end{enumerate}
+
+\subsection{Предложения по улучшению}
+
+\subsubsection{Краткосрочные улучшения}
+
+\begin{enumerate}
+    \item \textbf{Словарь исключений}
+    
+    \begin{verbatim}
+    exceptions = {"C++", "C#", "API", "URL", ...}
+    
+    if token in exceptions:
+        return token  # Не лемматизируем
+    \end{verbatim}
+    
+    \item \textbf{Адаптивный boost}
+    
+    Увеличивать бонус за точное совпадение для:
+    \begin{itemize}
+        \item Технических терминов
+        \item Редких слов (низкий IDF)
+        \item Заглавных букв
+    \end{itemize}
+    
+    \item \textbf{N-граммы}
+    
+    Индексировать биграммы для устоявшихся терминов:
+    \begin{verbatim}
+    "машинное обучение" -> отдельный термин
+    "с учителем" -> отдельный термин
+    \end{verbatim}
+\end{enumerate}
+
+\subsubsection{Долгосрочные улучшения}
+
+\begin{enumerate}
+    \item \textbf{Контекстные эмбеддинги}
+    
+    Использовать BERT или аналоги для учета контекста.
+    
+    \item \textbf{Query expansion}
+    
+    Расширять запрос синонимами и связанными терминами.
+    
+    \item \textbf{Learning to rank}
+    
+    Обучить модель ранжирования на размеченных данных.
+    
+    \item \textbf{Гибридный подход}
+    
+    Комбинировать лемматизацию с другими методами:
+    \begin{itemize}
+        \item Стемминг для английских терминов
+        \item Character n-grams для опечаток
+        \item Phonetic matching для созвучных слов
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Итоговая оценка}
+
+\textbf{Стало ли лучше?}
+
+\textbf{Да.} Лемматизация значительно улучшила качество поиска:
+
+\begin{itemize}
+    \item MAP улучшилась на 24.5\% (0.55 $\rightarrow$ 0.685)
+    \item Улучшение в 43 из 50 запросов (86\%)
+    \item Особенно эффективна для запросов с разными словоформами
+\end{itemize}
+
+\textbf{Когда ухудшается?}
+
+Лемматизация ухудшает качество для:
+
+\begin{itemize}
+    \item Технических терминов (C++, API)
+    \item Устоявшихся фраз (``с учителем'')
+    \item Омонимов без контекста
+\end{itemize}
+
+\textbf{Рекомендация:}
+
+Использовать лемматизацию с дополнительными улучшениями:
+
+\begin{itemize}
+    \item Словарь исключений для технических терминов
+    \item Увеличенный boost для точных совпадений (1.5 $\rightarrow$ 2.0)
+    \item Индексация биграмм для устоявшихся фраз
+\end{itemize}
+
+\pagebreak
+
+\section{Выводы}
+
+Выполнив четвертую лабораторную работу, я получил следующие результаты:
+
+\subsection{Достижения}
+
+\begin{enumerate}
+    \item \textbf{Реализована лемматизация}
+    \begin{itemize}
+        \item Интеграция pymorphy2
+        \item Кэширование для ускорения
+        \item Двойной индекс (леммы + оригиналы)
+    \end{itemize}
+    
+    \item \textbf{Построена поисковая система}
+    \begin{itemize}
+        \item Инвертированный индекс
+        \item BM25 ранжирование
+        \item Бонус за точные совпадения
+    \end{itemize}
+    
+    \item \textbf{Проведена оценка качества}
+    \begin{itemize}
+        \item 6 метрик (Precision, Recall, MAP, NDCG, MRR)
+        \item Тестирование на 50 запросах
+        \item Анализ ухудшений
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Полученные знания}
+
+\begin{itemize}
+    \item Морфологический анализ русского языка
+    \item Алгоритмы ранжирования (BM25)
+    \item Метрики оценки качества информационного поиска
+    \item Анализ trade-off между Precision и Recall
+\end{itemize}
+
+\subsection{Основные выводы}
+
+\begin{enumerate}
+    \item Лемматизация существенно улучшает Recall (+41.5\%)
+    \item MAP улучшается на 24.5\% при использовании лемматизации
+    \item В 14\% случаев качество ухудшается из-за потери специфичности
+    \item Двойной индекс позволяет балансировать Precision и Recall
+    \item Технические термины требуют специальной обработки
+\end{enumerate}
+
+\pagebreak

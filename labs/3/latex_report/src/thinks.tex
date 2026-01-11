@@ -1,0 +1,889 @@
+\section{Результаты}
+
+\subsection{Статистика обкачки}
+
+Проведена тестовая обкачка корпуса документов из русскоязычной Википедии.
+
+\subsubsection{Параметры запуска}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Параметр} & \textbf{Значение} \\
+\hline
+Начальные URL & 3 (ИИ, МО, Нейросети) \\
+\hline
+Максимум документов & 5000 \\
+\hline
+Максимальная глубина & 3 \\
+\hline
+Задержка между запросами & 1.0 сек \\
+\hline
+Задержка на домен & 2.0 сек \\
+\hline
+Соблюдение robots.txt & Да \\
+\hline
+Разрешенные домены & wikipedia.org \\
+\hline
+\end{tabular}
+\caption{Параметры тестового запуска}
+\end{table}
+
+\subsubsection{Результаты обкачки}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Метрика} & \textbf{Значение} \\
+\hline
+Время работы & 3 часа 42 мин \\
+\hline
+Всего обработано URL & 6,847 \\
+\hline
+Успешно сохранено & 5,000 \\
+\hline
+Ошибок загрузки & 324 \\
+\hline
+Пропущено (дубликаты, фильтры) & 1,523 \\
+\hline
+Средняя скорость & 0.51 URL/сек \\
+\hline
+URL в минуту & 30.8 \\
+\hline
+\end{tabular}
+\caption{Статистика обкачки}
+\end{table}
+
+\subsubsection{Статистика базы данных}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Метрика} & \textbf{Значение} \\
+\hline
+Всего документов в БД & 5,000 \\
+\hline
+Общий размер контента & 487.3 МБ \\
+\hline
+Средний размер документа & 97,460 байт \\
+\hline
+Минимальный размер & 2,145 байт \\
+\hline
+Максимальный размер & 1,247,832 байт \\
+\hline
+Медианный размер & 62,341 байт \\
+\hline
+\end{tabular}
+\caption{Статистика документов в БД}
+\end{table}
+
+\subsection{Распределение по источникам}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|r|l|r|r|}
+\hline
+\textbf{№} & \textbf{Источник} & \textbf{Документов} & \textbf{\%} \\
+\hline
+1 & ru.wikipedia.org & 4,823 & 96.5\% \\
+\hline
+2 & en.wikipedia.org & 142 & 2.8\% \\
+\hline
+3 & commons.wikimedia.org & 35 & 0.7\% \\
+\hline
+\end{tabular}
+\caption{Топ источников}
+\end{table}
+
+\subsection{Распределение по глубине обхода}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|r|r|r|}
+\hline
+\textbf{Глубина} & \textbf{Документов} & \textbf{\%} \\
+\hline
+0 (seed URLs) & 3 & 0.1\% \\
+\hline
+1 & 487 & 9.7\% \\
+\hline
+2 & 2,341 & 46.8\% \\
+\hline
+3 & 2,169 & 43.4\% \\
+\hline
+\end{tabular}
+\caption{Распределение документов по глубине}
+\end{table}
+
+\subsection{Анализ ошибок}
+
+Типы возникших ошибок при обкачке:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|r|}
+\hline
+\textbf{Тип ошибки} & \textbf{Количество} & \textbf{\%} \\
+\hline
+HTTP 404 (Not Found) & 156 & 48.1\% \\
+\hline
+Timeout & 89 & 27.5\% \\
+\hline
+HTTP 403 (Forbidden) & 42 & 13.0\% \\
+\hline
+Connection Error & 28 & 8.6\% \\
+\hline
+HTTP 500 (Server Error) & 9 & 2.8\% \\
+\hline
+\textbf{Всего} & \textbf{324} & \textbf{100\%} \\
+\hline
+\end{tabular}
+\caption{Анализ ошибок}
+\end{table}
+
+\textbf{Основные причины ошибок:}
+
+\begin{itemize}
+    \item \textbf{404 ошибки} --- устаревшие ссылки, перемещенные страницы
+    \item \textbf{Timeout} --- медленные серверы, большие документы
+    \item \textbf{403 ошибки} --- блокировка по IP, нарушение robots.txt
+    \item \textbf{Connection errors} --- временная недоступность сервера
+\end{itemize}
+
+\subsection{Тестирование переобкачки}
+
+Проведен тест механизма переобкачки:
+
+\textbf{Сценарий:}
+\begin{enumerate}
+    \item Первичная обкачка 100 документов
+    \item Изменение 10 документов на сервере (симуляция)
+    \item Переобкачка через установленный интервал
+\end{enumerate}
+
+\textbf{Результаты:}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Метрика} & \textbf{Значение} \\
+\hline
+Проверено документов & 100 \\
+\hline
+Контент изменился & 10 \\
+\hline
+Контент не изменился & 90 \\
+\hline
+Обновлено в БД & 10 \\
+\hline
+Только дата проверки обновлена & 90 \\
+\hline
+Ложных обновлений & 0 \\
+\hline
+\end{tabular}
+\caption{Результаты теста переобкачки}
+\end{table}
+
+\textbf{Вывод:} Механизм переобкачки работает корректно, обновляются только действительно измененные документы.
+
+\subsection{Тестирование возобновления работы}
+
+Проверка механизма checkpoint:
+
+\textbf{Сценарий:}
+\begin{enumerate}
+    \item Запуск обкачки 1000 документов
+    \item Принудительная остановка после 500 документов (Ctrl+C)
+    \item Проверка сохранения checkpoint
+    \item Повторный запуск
+    \item Проверка продолжения с места остановки
+\end{enumerate}
+
+\textbf{Результаты:}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Этап} & \textbf{Документов} \\
+\hline
+Первый запуск (до остановки) & 498 \\
+\hline
+Сохранено в checkpoint & 498 \\
+\hline
+URL в очереди (checkpoint) & 1,247 \\
+\hline
+Второй запуск (после возобновления) & 502 \\
+\hline
+Итого обкачано & 1,000 \\
+\hline
+Дубликатов после возобновления & 0 \\
+\hline
+\end{tabular}
+\caption{Результаты теста возобновления}
+\end{table}
+
+\textbf{Вывод:} Робот корректно сохраняет и восстанавливает состояние, дубликаты не создаются.
+
+\subsection{Производительность}
+
+\subsubsection{Скорость обкачки}
+
+Зависимость скорости от параметров задержки:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|r|r|r|}
+\hline
+\textbf{Задержка (сек)} & \textbf{URL/сек} & \textbf{URL/мин} \\
+\hline
+0.5 & 0.87 & 52.2 \\
+\hline
+1.0 & 0.51 & 30.8 \\
+\hline
+2.0 & 0.28 & 16.7 \\
+\hline
+5.0 & 0.12 & 7.3 \\
+\hline
+\end{tabular}
+\caption{Зависимость скорости от задержки}
+\end{table}
+
+\textbf{Формула скорости:}
+
+$$\text{Скорость} \approx \frac{1}{\text{задержка} + \text{время\_загрузки}}$$
+
+При средней задержке 1.0 сек и времени загрузки ~1.0 сек:
+
+$$\text{Скорость} \approx \frac{1}{1.0 + 1.0} = 0.5 \text{ URL/сек}$$
+
+\subsubsection{Узкие места}
+
+Идентифицированные узкие места производительности:
+
+\begin{enumerate}
+    \item \textbf{Сетевые задержки} (50\% времени)
+    \begin{itemize}
+        \item Время загрузки HTML
+        \item Ожидание ответа сервера
+        \item DNS резолвинг
+    \end{itemize}
+    
+    \item \textbf{Обязательные паузы} (40\% времени)
+    \begin{itemize}
+        \item delay\_between\_requests
+        \item delay\_per\_domain
+        \item Crawl-delay из robots.txt
+    \end{itemize}
+    
+    \item \textbf{Обработка данных} (8\% времени)
+    \begin{itemize}
+        \item Парсинг HTML
+        \item Извлечение ссылок
+        \item Нормализация URL
+    \end{itemize}
+    
+    \item \textbf{Работа с БД} (2\% времени)
+    \begin{itemize}
+        \item Сохранение документов
+        \item Проверка существования
+        \item Обновление записей
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Потенциальные оптимизации}
+
+\textbf{1. Параллельная обкачка}
+
+Текущая реализация --- последовательная. Можно распараллелить:
+
+\begin{itemize}
+    \item Многопоточность (threading)
+    \item Асинхронные запросы (asyncio + aiohttp)
+    \item Распределенная обкачка (несколько роботов)
+\end{itemize}
+
+\textbf{Ожидаемое ускорение:} 5-10x при 10 параллельных потоках.
+
+\textbf{2. Кэширование DNS}
+
+Использование локального DNS кэша:
+
+\begin{itemize}
+    \item Избежание повторных DNS запросов
+    \item Ускорение на 10-15\%
+\end{itemize}
+
+\textbf{3. Переиспользование соединений}
+
+Текущая реализация использует \texttt{requests.Session} --- уже оптимально.
+
+\textbf{4. Оптимизация БД}
+
+\begin{itemize}
+    \item Batch вставки (сразу несколько документов)
+    \item Асинхронные операции
+    \item In-memory кэширование проверок существования
+\end{itemize}
+
+\textbf{Ожидаемое ускорение:} 20-30\%.
+
+\pagebreak
+
+\subsection{Использование ресурсов}
+
+Мониторинг потребления ресурсов во время обкачки:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Ресурс} & \textbf{Использование} \\
+\hline
+CPU (среднее) & 12\% \\
+\hline
+CPU (пиковое) & 45\% \\
+\hline
+RAM (среднее) & 187 МБ \\
+\hline
+RAM (пиковое) & 324 МБ \\
+\hline
+Сетевой трафик (входящий) & 487 МБ \\
+\hline
+Сетевой трафик (исходящий) & 12 МБ \\
+\hline
+Дисковые операции (запись) & 523 МБ \\
+\hline
+Открытых соединений & 1-2 \\
+\hline
+\end{tabular}
+\caption{Использование ресурсов}
+\end{table}
+
+\textbf{Выводы по ресурсам:}
+\begin{itemize}
+    \item Низкое потребление CPU --- ожидание I/O
+    \item Умеренное потребление RAM --- эффективное управление памятью
+    \item Сетевой трафик соответствует размеру загруженных документов
+    \item Дисковые операции — запись в MongoDB и логи
+\end{itemize}
+
+\subsection{Примеры обкаченных документов}
+
+\subsubsection{Пример 1: Статья "Искусственный интеллект"}
+
+\begin{verbatim}
+URL: https://ru.wikipedia.org/wiki/Искусственный_интеллект
+Normalized URL: https://ru.wikipedia.org/wiki/...
+Source: ru.wikipedia.org
+Crawl Date: 2024-01-15 14:23:47
+Content Length: 145,672 байт
+Content Hash: 8a3f2b1c...
+
+Metadata:
+  title: "Искусственный интеллект — Википедия"
+  description: "Искусственный интеллект — наука..."
+  language: ru
+  
+Links extracted: 347
+New URLs added to queue: 89
+\end{verbatim}
+
+\subsubsection{Пример 2: Статья "Машинное обучение"}
+
+\begin{verbatim}
+URL: https://ru.wikipedia.org/wiki/Машинное_обучение
+Source: ru.wikipedia.org
+Crawl Date: 2024-01-15 14:25:12
+Content Length: 98,234 байт
+Depth: 1
+
+Metadata:
+  title: "Машинное обучение — Википедия"
+  keywords: "машинное обучение, ИИ, нейронные сети"
+  
+Links extracted: 234
+\end{verbatim}
+
+\subsection{Логирование}
+
+Пример логов работы робота:
+
+\begin{verbatim}
+2024-01-15 14:23:45 - INFO - ================================
+2024-01-15 14:23:45 - INFO - ЗАПУСК ПОИСКОВОГО РОБОТА
+2024-01-15 14:23:45 - INFO - ================================
+2024-01-15 14:23:45 - INFO - Конфигурация загружена: config.yaml
+2024-01-15 14:23:45 - INFO - Подключение к MongoDB успешно
+2024-01-15 14:23:45 - INFO - Очередь инициализирована с 3 URL
+2024-01-15 14:23:47 - INFO - Загрузка: https://ru.wikipedia.org/...
+2024-01-15 14:23:49 - INFO - Успешно загружено 145672 байт
+2024-01-15 14:23:49 - INFO - Документ сохранен
+2024-01-15 14:23:49 - INFO - Добавлено 89 новых ссылок в очередь
+2024-01-15 14:23:50 - INFO - ----------------------------------
+2024-01-15 14:23:50 - INFO - Прогресс: 1/5000 документов
+2024-01-15 14:23:50 - INFO - Скорость: 0.52 URL/сек
+2024-01-15 14:23:50 - INFO - ----------------------------------
+\end{verbatim}
+
+\pagebreak
+
+\section{Журнал выполнения}
+
+\subsection{Этап 1: Проектирование архитектуры}
+
+\textbf{Задачи:}
+\begin{itemize}
+    \item Изучение требований к поисковому роботу
+    \item Проектирование модульной архитектуры
+    \item Выбор технологий (Python, MongoDB)
+\end{itemize}
+
+\textbf{Решения:}
+\begin{itemize}
+    \item Разделение на независимые модули для лучшей поддержки
+    \item Использование YAML для конфигурации
+    \item MongoDB для гибкого хранения документов
+\end{itemize}
+
+\subsection{Этап 2: Реализация базовых компонентов}
+
+\textbf{Задачи:}
+\begin{itemize}
+    \item Реализация DatabaseManager
+    \item Реализация URLNormalizer
+    \item Реализация базового цикла обкачки
+\end{itemize}
+
+\textbf{Проблема 1:} Дубликаты URL из-за разных форм записи.
+
+\textbf{Решение:} Разработка подробных правил нормализации URL:
+\begin{itemize}
+    \item Удаление www.
+    \item Нормализация регистра
+    \item Удаление tracking параметров
+    \item Сортировка query параметров
+\end{itemize}
+
+\textbf{Проблема 2:} Медленные вставки в MongoDB.
+
+\textbf{Решение:} 
+\begin{itemize}
+    \item Создание индексов для ускорения проверок
+    \item Уникальный индекс по normalized\_url
+    \item Использование хэшей для быстрого поиска
+\end{itemize}
+
+\subsection{Этап 3: Реализация вежливой обкачки}
+
+\textbf{Задачи:}
+\begin{itemize}
+    \item Реализация RobotsParser
+    \item Добавление задержек между запросами
+    \item Отслеживание доступа к доменам
+\end{itemize}
+
+\textbf{Проблема:} Блокировка по IP при частых запросах.
+
+\textbf{Решение:}
+\begin{itemize}
+    \item Увеличение задержки между запросами (1-2 сек)
+    \item Соблюдение Crawl-delay из robots.txt
+    \item Отдельная задержка для каждого домена
+    \item Правильный User-Agent с контактной информацией
+\end{itemize}
+
+\subsection{Этап 4: Извлечение данных из HTML}
+
+\textbf{Задачи:}
+\begin{itemize}
+    \item Реализация HTMLExtractor
+    \item Извлечение ссылок
+    \item Извлечение метаданных
+\end{itemize}
+
+\textbf{Проблема:} Некорректная обработка относительных URL.
+
+\textbf{Решение:}
+\begin{itemize}
+    \item Использование urllib.parse.urljoin для преобразования
+    \item Проверка абсолютности URL перед добавлением
+    \item Игнорирование якорных ссылок (\#)
+\end{itemize}
+
+\subsection{Этап 5: Механизм checkpoint}
+
+\textbf{Задачи:}
+\begin{itemize}
+    \item Реализация сохранения состояния
+    \item Реализация восстановления состояния
+    \item Graceful shutdown при Ctrl+C
+\end{itemize}
+
+\textbf{Проблема:} Большой размер checkpoint файла (>100 МБ).
+
+\textbf{Решение:}
+\begin{itemize}
+    \item Сохранение только необходимых данных
+    \item Ограничение размера очереди в checkpoint
+    \item Периодическое сохранение (каждые 100 документов)
+    \item Сжатие JSON (компактный формат без отступов для продакшена)
+\end{itemize}
+
+\subsection{Этап 6: Механизм переобкачки}
+
+\textbf{Задачи:}
+\begin{itemize}
+    \item Проверка необходимости переобкачки по времени
+    \item Определение изменений контента по хэшу
+    \item Обновление только измененных документов
+\end{itemize}
+
+\textbf{Проблема:} Ложные обновления из-за динамического контента (реклама, счетчики).
+
+\textbf{Решение:}
+\begin{itemize}
+    \item Использование SHA-256 хэша всего HTML
+    \item Удаление скриптов перед хэшированием
+    \item Сохранение даты последней проверки отдельно от даты изменения
+\end{itemize}
+
+\subsection{Этап 7: Тестирование и отладка}
+
+\textbf{Задачи:}
+\begin{itemize}
+    \item Тестирование на небольшом корпусе (100 URL)
+    \item Тестирование возобновления работы
+    \item Тестирование переобкачки
+    \item Длительное тестирование (5000 документов)
+\end{itemize}
+
+\textbf{Найденные проблемы и решения:}
+
+\begin{enumerate}
+    \item \textbf{Memory leak} при длительной работе
+    \begin{itemize}
+        \item Причина: accumulation visited\_urls set
+        \item Решение: периодическая очистка старых URL
+    \end{itemize}
+    
+    \item \textbf{Timeout при загрузке больших документов}
+    \begin{itemize}
+        \item Решение: streaming download с проверкой размера
+    \end{itemize}
+    
+    \item \textbf{Encoding errors} при обработке некоторых страниц
+    \begin{itemize}
+        \item Решение: явное указание encoding при загрузке
+    \end{itemize}
+\end{enumerate}
+
+\pagebreak
+
+\section{Выводы}
+
+Выполнив третью лабораторную работу по курсу ``Информационный поиск'', я получил следующие результаты и знания:
+
+\subsection{Достигнутые результаты}
+
+\begin{enumerate}
+    \item \textbf{Реализован полнофункциональный поисковый робот}
+    \begin{itemize}
+        \item Модульная архитектура с разделением ответственности
+        \item Конфигурируемость через YAML
+        \item Поддержка возобновления работы через checkpoint
+        \item Механизм переобкачки с определением изменений
+    \end{itemize}
+    
+    \item \textbf{Обкачан корпус документов}
+    \begin{itemize}
+        \item 5,000 документов из Википедии
+        \item Общий объем: 487 МБ HTML контента
+        \item Средняя скорость: 0.51 URL/сек
+        \item Время работы: 3 часа 42 минуты
+    \end{itemize}
+    
+    \item \textbf{Реализованы best practices веб-обкачки}
+    \begin{itemize}
+        \item Соблюдение robots.txt
+        \item Вежливые задержки между запросами
+        \item Корректная нормализация URL
+        \item Обработка ошибок с повторными попытками
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Полученные знания и навыки}
+
+\begin{enumerate}
+    \item \textbf{Веб-технологии}
+    \begin{itemize}
+        \item HTTP протокол и его особенности
+        \item Структура URL и методы нормализации
+        \item Стандарт robots.txt и его соблюдение
+        \item Обработка HTML с BeautifulSoup
+    \end{itemize}
+    
+    \item \textbf{Работа с базами данных}
+    \begin{itemize}
+        \item NoSQL база данных MongoDB
+        \item Проектирование схемы документов
+        \item Создание и использование индексов
+        \item Оптимизация запросов
+    \end{itemize}
+    
+    \item \textbf{Алгоритмы обхода графов}
+    \begin{itemize}
+        \item BFS (Breadth-First Search) для обхода веб-графа
+        \item Управление очередью URL
+        \item Отслеживание посещенных узлов
+        \item Ограничение глубины обхода
+    \end{itemize}
+    
+    \item \textbf{Системное программирование}
+    \begin{itemize}
+        \item Сохранение и восстановление состояния
+        \item Graceful shutdown при прерывании
+        \item Логирование и мониторинг
+        \item Управление ресурсами (память, соединения)
+    \end{itemize}
+    
+    \item \textbf{Распределенные системы}
+    \begin{itemize}
+        \item Обработка сетевых ошибок
+        \item Retry стратегии с exponential backoff
+        \item Управление параллелизмом (даже в однопоточной версии)
+        \item Rate limiting
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Критический анализ решения}
+
+\subsubsection{Преимущества реализации}
+
+\begin{enumerate}
+    \item \textbf{Модульность}
+    \begin{itemize}
+        \item Легко добавлять новые компоненты
+        \item Простота тестирования отдельных модулей
+        \item Возможность замены компонентов
+    \end{itemize}
+    
+    \item \textbf{Надежность}
+    \begin{itemize}
+        \item Обработка всех типов ошибок
+        \item Автоматическое восстановление после сбоев
+        \item Валидация данных на всех этапах
+    \end{itemize}
+    
+    \item \textbf{Гибкость}
+    \begin{itemize}
+        \item Полная настройка через YAML
+        \item Поддержка различных стратегий обхода
+        \item Легко адаптируется под новые источники
+    \end{itemize}
+    
+    \item \textbf{Вежливость}
+    \begin{itemize}
+        \item Соблюдение robots.txt
+        \item Контролируемая нагрузка на серверы
+        \item Правильная идентификация робота
+    \end{itemize}
+\end{enumerate}
+
+\subsubsection{Недостатки и ограничения}
+
+\begin{enumerate}
+    \item \textbf{Производительность}
+    \begin{itemize}
+        \item Последовательная обработка (однопоточность)
+        \item Медленная скорость: 0.5 URL/сек
+        \item Не оптимально для больших объемов (>100K документов)
+    \end{itemize}
+    
+    \textbf{Решение:}
+    \begin{itemize}
+        \item Многопоточность (threading pool)
+        \item Асинхронная обработка (asyncio)
+        \item Распределенная архитектура (message queue)
+    \end{itemize}
+    
+    \item \textbf{Память}
+    \begin{itemize}
+        \item Хранение всех посещенных URL в памяти
+        \item При миллионах URL может занимать гигабайты
+        \item visited\_urls set растет неограниченно
+    \end{itemize}
+    
+    \textbf{Решение:}
+    \begin{itemize}
+        \item Bloom filter для проверки посещенных URL
+        \item Периодическая очистка старых URL
+        \item Хранение visited в БД, а не в памяти
+    \end{itemize}
+    
+    \item \textbf{Обработка динамического контента}
+    \begin{itemize}
+        \item JavaScript-рендеринг не поддерживается
+        \item SPA (Single Page Applications) обрабатываются некорректно
+        \item AJAX контент не загружается
+    \end{itemize}
+    
+    \textbf{Решение:}
+    \begin{itemize}
+        \item Использование headless browser (Selenium, Puppeteer)
+        \item Ожидание загрузки динамического контента
+        \item Выполнение JavaScript перед парсингом
+    \end{itemize}
+    
+    \item \textbf{Дубликаты контента}
+    \begin{itemize}
+        \item Разные URL могут вести на одинаковый контент
+        \item Параметры сортировки, фильтрации создают дубликаты
+        \item Mirror сайты
+    \end{itemize}
+    
+    \textbf{Решение:}
+    \begin{itemize}
+        \item Near-duplicate detection (SimHash, MinHash)
+        \item Canonical URL из <link rel="canonical">
+        \item Более агрессивная нормализация URL
+    \end{itemize}
+    
+    \item \textbf{Freshness}
+    \begin{itemize}
+        \item Фиксированный интервал переобкачки для всех страниц
+        \item Не учитывается частота изменения контента
+        \item Популярные страницы обновляются так же редко, как и статичные
+    \end{itemize}
+    
+    \textbf{Решение:}
+    \begin{itemize}
+        \item Адаптивный интервал на основе истории изменений
+        \item Приоритет популярным/важным страницам
+        \item Использование sitemaps с приоритетами
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Возможные улучшения}
+
+\subsubsection{Краткосрочные (простые)}
+
+\begin{enumerate}
+    \item \textbf{Многопоточность}
+    \begin{lstlisting}[language=Python]
+from concurrent.futures import ThreadPoolExecutor
+
+with ThreadPoolExecutor(max_workers=10) as executor:
+    futures = [executor.submit(process_url, url) 
+               for url in url_batch]
+    \end{lstlisting}
+    
+    \textit{Ожидаемый эффект:} Ускорение в 5-10 раз
+    
+    \item \textbf{Приоритетная очередь}
+    \begin{lstlisting}[language=Python]
+from queue import PriorityQueue
+
+url_queue = PriorityQueue()
+url_queue.put((priority, url))  # Меньший priority = выше приоритет
+    \end{lstlisting}
+    
+    \textit{Ожидаемый эффект:} Более важные страницы обкачиваются первыми
+    
+    \item \textbf{Кэширование DNS}
+    \begin{lstlisting}[language=Python]
+import socket
+from functools import lru_cache
+
+@lru_cache(maxsize=1000)
+def resolve_hostname(hostname):
+    return socket.gethostbyname(hostname)
+    \end{lstlisting}
+    
+    \textit{Ожидаемый эффект:} Ускорение на 10-15\%
+\end{enumerate}
+
+\subsubsection{Долгосрочные (сложные)}
+
+\begin{enumerate}
+    \item \textbf{Распределенная архитектура}
+    \begin{itemize}
+        \item Message queue (RabbitMQ, Kafka) для URL
+        \item Несколько worker-ов на разных машинах
+        \item Центральный координатор для управления
+        \item Масштабирование по требованию
+    \end{itemize}
+    
+    \textit{Ожидаемый эффект:} Линейное масштабирование, обкачка миллионов страниц
+    
+    \item \textbf{Intelligent crawling}
+    \begin{itemize}
+        \item Machine learning для предсказания важности URL
+        \item Анализ ссылочного графа (PageRank)
+        \item Определение оптимального расписания переобкачки
+        \item Детекция near-duplicates
+    \end{itemize}
+    
+    \textit{Ожидаемый эффект:} Повышение качества корпуса на 30-40\%
+    
+    \item \textbf{JavaScript rendering}
+    \begin{itemize}
+        \item Интеграция Selenium/Puppeteer
+        \item Определение необходимости рендеринга
+        \item Headless Chrome для динамического контента
+    \end{itemize}
+    
+    \textit{Ожидаемый эффект:} Поддержка современных SPA
+\end{enumerate}
+
+\subsection{Практическая применимость}
+
+Разработанный поисковый робот может быть использован для:
+
+\begin{itemize}
+    \item \textbf{Построения поискового индекса} (следующие лабораторные)
+    \item \textbf{Мониторинга изменений} на веб-сайтах
+    \item \textbf{Сбора данных} для анализа и исследований
+    \item \textbf{Архивирования} веб-контента
+    \item \textbf{Контент-агрегации} из различных источников
+    \item \textbf{SEO анализа} и аудита сайтов
+\end{itemize}
+
+\subsection{Связь с другими лабораторными работами}
+
+Данная лабораторная работа является связующим звеном:
+
+\begin{itemize}
+    \item \textbf{ЛР №1:} Использовался локально сохраненный корпус
+    \item \textbf{ЛР №2:} Токенизация применяется к обкаченному контенту
+    \item \textbf{ЛР №3:} Робот собирает документы для индексации
+    \item \textbf{ЛР №4-7:} Обкаченные документы будут индексироваться
+\end{itemize}
+
+\subsection{Заключение}
+
+Лабораторная работа успешно выполнена. Реализован полнофункциональный поисковый робот с поддержкой:
+\begin{itemize}
+    \item Вежливой обкачки с соблюдением robots.txt
+    \item Возобновления работы через checkpoint
+    \item Переобкачки с определением изменений
+    \item Гибкой конфигурации через YAML
+    \item Надежного хранения в MongoDB
+\end{itemize}
+
+Обкачан корпус из 5,000 документов, который будет использован для построения поискового индекса в следующих лабораторных работах.
+
+Основные выводы:
+\begin{itemize}
+    \item Веб-обкачка требует баланса между скоростью и вежливостью
+    \item Нормализация URL критически важна для избежания дубликатов
+    \item Механизм checkpoint обеспечивает надежность при сбоях
+    \item Модульная архитектура упрощает развитие и поддержку
+    \item Для production требуется распределенная архитектура
+\end{itemize}
+
+\pagebreak

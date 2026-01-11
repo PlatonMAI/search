@@ -1,0 +1,363 @@
+\section{Описание решения}
+
+\subsection{Архитектура системы}
+
+Реализована поисковая система с поддержкой лемматизации, состоящая из модулей:
+
+\begin{enumerate}
+    \item \textbf{Lemmatizer} --- лемматизация на основе pymorphy2
+    \item \textbf{InvertedIndex} --- инвертированный индекс с двойной индексацией
+    \item \textbf{SearchEngine} --- поисковая система с BM25 ранжированием
+    \item \textbf{SearchEvaluator} --- оценка качества поиска
+\end{enumerate}
+
+\subsection{Выбранный подход}
+
+Выбран подход с \textbf{двойной индексацией}:
+
+\begin{itemize}
+    \item Основной индекс содержит леммы
+    \item Дополнительный индекс содержит оригинальные формы
+    \item При поиске используются оба индекса
+    \item За точное совпадение дается бонус к score
+\end{itemize}
+
+\textbf{Преимущества подхода:}
+
+\begin{itemize}
+    \item Высокий Recall (находим разные словоформы)
+    \item Сохранение Precision (бонус за точные совпадения)
+    \item Гибкая настройка баланса через параметр boost
+\end{itemize}
+
+\subsection{Лемматизация}
+
+Используется библиотека \texttt{pymorphy2} для морфологического анализа.
+
+\subsubsection{Процесс лемматизации}
+
+\begin{verbatim}
+Токен -> pymorphy2.parse() -> Нормальная форма (лемма)
+
+Примеры:
+  "программы"    -> "программа"
+  "обучающий"    -> "обучать"
+  "нейронных"    -> "нейронный"
+  "сортировки"   -> "сортировка"
+\end{verbatim}
+
+\subsubsection{Кэширование}
+
+Для ускорения лемматизации используется кэш:
+
+\begin{lstlisting}[language=Python]
+cache = {}  # слово -> лемма
+
+def lemmatize_word(word):
+    if word in cache:
+        return cache[word]
+    
+    lemma = morph.parse(word)[0].normal_form
+    cache[word] = lemma
+    return lemma
+\end{lstlisting}
+
+Кэш сохраняется на диск и переиспользуется между запусками.
+
+\subsection{Двойной инвертированный индекс}
+
+\subsubsection{Структура индекса}
+
+\begin{verbatim}
+Основной индекс (леммы):
+  "программа" -> { 
+    "doc1": [0, 15, 42],
+    "doc2": [5, 23]
+  }
+
+Индекс оригиналов:
+  "программы" -> {
+    "doc1": [15],
+    "doc2": [23]
+  }
+
+Маппинг лемма->оригиналы:
+  "программа" -> {"программа", "программы", "программе", ...}
+\end{verbatim}
+
+\subsubsection{Алгоритм индексации}
+
+\begin{verbatim}
+ДЛЯ КАЖДОГО документа:
+    ДЛЯ КАЖДОГО токена на позиции pos:
+        лемма = лемматизировать(токен)
+        
+        # Индекс лемм
+        index[лемма][doc_id].append(pos)
+        
+        # Индекс оригиналов
+        original_index[токен][doc_id].append(pos)
+        
+        # Маппинг
+        lemma_to_original[лемма].add(токен)
+\end{verbatim}
+
+\subsection{Ранжирование BM25}
+
+Используется алгоритм BM25 для оценки релевантности документов.
+
+\subsubsection{Формула BM25}
+
+$$
+\text{BM25}(D, Q) = \sum_{t \in Q} \text{IDF}(t) \cdot \frac{f(t, D) \cdot (k_1 + 1)}{f(t, D) + k_1 \cdot \left(1 - b + b \cdot \frac{|D|}{\text{avgdl}}\right)}
+$$
+
+где:
+\begin{itemize}
+    \item $D$ --- документ
+    \item $Q$ --- запрос
+    \item $t$ --- термин
+    \item $f(t, D)$ --- частота термина в документе
+    \item $|D|$ --- длина документа
+    \item $\text{avgdl}$ --- средняя длина документа
+    \item $k_1 = 1.5$ --- параметр насыщения
+    \item $b = 0.75$ --- параметр нормализации длины
+\end{itemize}
+
+\subsubsection{IDF (Inverse Document Frequency)}
+
+$$
+\text{IDF}(t) = \ln\left(\frac{N - n(t) + 0.5}{n(t) + 0.5} + 1\right)
+$$
+
+где:
+\begin{itemize}
+    \item $N$ --- общее количество документов
+    \item $n(t)$ --- количество документов, содержащих термин $t$
+\end{itemize}
+
+\subsection{Бонус за точное совпадение}
+
+При нахождении точного совпадения оригинальной формы применяется бонус:
+
+$$
+\text{score}_{\text{final}} = \text{score}_{\text{lemma}} + \text{score}_{\text{lemma}} \cdot (\text{boost} - 1.0)
+$$
+
+где $\text{boost} = 1.5$ по умолчанию.
+
+\textbf{Пример:}
+
+\begin{verbatim}
+Запрос: "нейронные сети"
+
+Документ содержит "нейронные сети" (точное совпадение):
+  score_lemma = 2.35
+  score_final = 2.35 + 2.35 * (1.5 - 1.0) = 3.525
+
+Документ содержит "нейронная сеть" (только лемма):
+  score_lemma = 2.10
+  score_final = 2.10
+\end{verbatim}
+
+\subsection{Алгоритм поиска}
+
+\begin{verbatim}
+ВХОД: query, use_lemmatization, boost_exact_match
+ВЫХОД: список (doc_id, score)
+
+1. Обработка запроса:
+   ЕСЛИ use_lemmatization:
+       query_terms = лемматизировать(query)
+   ИНАЧЕ:
+       query_terms = токенизировать(query)
+
+2. Поиск по леммам:
+   ДЛЯ КАЖДОГО term в query_terms:
+       postings = index[term]
+       
+       ДЛЯ КАЖДОГО doc_id в postings:
+           tf = |postings[doc_id]|
+           idf = вычислить_IDF(term)
+           score = BM25(tf, doc_length, idf)
+           
+           doc_scores[doc_id] += score
+
+3. Бонус за точные совпадения:
+   ЕСЛИ boost_exact_match И dual_index:
+       original_terms = токенизировать(query)
+       
+       ДЛЯ КАЖДОГО term в original_terms:
+           postings = original_index[term]
+           
+           ДЛЯ КАЖДОГО doc_id в postings:
+               ЕСЛИ doc_id в doc_scores:
+                   bonus = doc_scores[doc_id] * (boost - 1.0)
+                   doc_scores[doc_id] += bonus
+
+4. Сортировка и возврат топ-K
+\end{verbatim}
+
+\pagebreak
+
+\section{Метрики качества}
+
+\subsection{Precision@K}
+
+Доля релевантных документов среди топ-K результатов:
+
+$$
+\text{Precision@K} = \frac{|\{\text{релевантные документы}\} \cap \{\text{топ-K результатов}\}|}{K}
+$$
+
+\subsection{Recall@K}
+
+Доля найденных релевантных документов от всех релевантных:
+
+$$
+\text{Recall@K} = \frac{|\{\text{релевантные документы}\} \cap \{\text{топ-K результатов}\}|}{|\{\text{все релевантные документы}\}|}
+$$
+
+\subsection{F1@K}
+
+Гармоническое среднее Precision и Recall:
+
+$$
+\text{F1@K} = 2 \cdot \frac{\text{Precision@K} \cdot \text{Recall@K}}{\text{Precision@K} + \text{Recall@K}}
+$$
+
+\subsection{Average Precision (AP)}
+
+$$
+\text{AP} = \frac{1}{|\text{релевантные}|} \sum_{k=1}^{n} \text{Precision@k} \cdot \text{rel}(k)
+$$
+
+где $\text{rel}(k) = 1$ если документ на позиции $k$ релевантен, иначе 0.
+
+\subsection{MAP (Mean Average Precision)}
+
+Среднее AP по всем запросам:
+
+$$
+\text{MAP} = \frac{1}{|Q|} \sum_{q \in Q} \text{AP}(q)
+$$
+
+\subsection{DCG@K}
+
+Discounted Cumulative Gain учитывает позицию документа:
+
+$$
+\text{DCG@K} = \sum_{i=1}^{K} \frac{\text{rel}_i}{\log_2(i + 1)}
+$$
+
+\subsection{NDCG@K}
+
+Нормализованный DCG относительно идеального ранжирования:
+
+$$
+\text{NDCG@K} = \frac{\text{DCG@K}}{\text{IDCG@K}}
+$$
+
+где IDCG@K --- DCG для идеального ранжирования.
+
+\subsection{MRR (Mean Reciprocal Rank)}
+
+Обратный ранг первого релевантного документа:
+
+$$
+\text{MRR} = \frac{1}{|Q|} \sum_{q \in Q} \frac{1}{\text{rank}_q}
+$$
+
+\pagebreak
+
+\section{Реализация}
+
+\subsection{Класс Lemmatizer}
+
+\begin{lstlisting}[language=Python]
+class Lemmatizer:
+    def __init__(self):
+        self.morph = pymorphy2.MorphAnalyzer()
+        self.cache = {}
+    
+    def lemmatize_word(self, word):
+        if word in self.cache:
+            return self.cache[word]
+        
+        parsed = self.morph.parse(word.lower())[0]
+        lemma = parsed.normal_form
+        self.cache[word] = lemma
+        return lemma
+    
+    def lemmatize_tokens(self, tokens):
+        return [self.lemmatize_word(t) for t in tokens]
+\end{lstlisting}
+
+\subsection{Класс InvertedIndex}
+
+\begin{lstlisting}[language=Python]
+class InvertedIndex:
+    def __init__(self, use_lemmatization=True, 
+                 dual_index=True):
+        self.use_lemmatization = use_lemmatization
+        self.dual_index = dual_index
+        
+        # term -> {doc_id: [positions]}
+        self.index = defaultdict(lambda: defaultdict(list))
+        
+        # Индекс оригиналов
+        self.original_index = defaultdict(lambda: defaultdict(list))
+        
+        # Маппинг лемма -> оригиналы
+        self.lemma_to_original = defaultdict(set)
+    
+    def add_document(self, doc_id, tokens):
+        lemmas, pairs = self.lemmatizer.process(tokens)
+        
+        for position, (token, lemma) in enumerate(pairs):
+            self.index[lemma][doc_id].append(position)
+            self.original_index[token][doc_id].append(position)
+            self.lemma_to_original[lemma].add(token)
+\end{lstlisting}
+
+\subsection{Класс SearchEngine}
+
+\begin{lstlisting}[language=Python]
+class SearchEngine:
+    def search(self, query, top_k=10, 
+              use_lemmatization=True, 
+              boost_exact_match=True):
+        # Обработка запроса
+        query_terms = self.process_query(query, use_lemmatization)
+        
+        # BM25 по леммам
+        doc_scores = defaultdict(float)
+        for term in query_terms:
+            postings = self.index.index.get(term, {})
+            idf = self._calculate_idf(term)
+            
+            for doc_id, positions in postings.items():
+                tf = len(positions)
+                doc_len = self.get_doc_length(doc_id)
+                score = self._bm25_score(tf, doc_len, idf)
+                doc_scores[doc_id] += score
+        
+        # Бонус за точные совпадения
+        if boost_exact_match:
+            original_terms = query.lower().split()
+            for term in original_terms:
+                postings = self.index.original_index.get(term, {})
+                for doc_id in postings:
+                    if doc_id in doc_scores:
+                        bonus = doc_scores[doc_id] * (self.boost - 1.0)
+                        doc_scores[doc_id] += bonus
+        
+        # Сортировка
+        results = sorted(doc_scores.items(), 
+                        key=lambda x: x[1], 
+                        reverse=True)[:top_k]
+        
+        return results
+\end{lstlisting}
+
+\pagebreak

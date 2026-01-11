@@ -1,0 +1,161 @@
+\section{Описание решения}
+
+Для выполнения лабораторной работы была разработана система из двух компонент:
+
+\begin{enumerate}
+    \item \textbf{Скрипт скачивания} (Python) --- использует Wikipedia API для получения списка статей из заданной категории и её подкатегорий, скачивает содержимое в формате JSON.
+    
+    \item \textbf{Процессор корпуса} (C++) --- обрабатывает скачанные данные, удаляет Wiki-разметку, извлекает чистый текст и собирает статистику.
+\end{enumerate}
+
+\subsection{Выбор корпуса}
+
+В качестве источника данных выбрана русскоязычная Википедия, категория \textbf{``Искусственный интеллект''} с подкатегориями:
+\begin{itemize}
+    \item Машинное обучение
+    \item Нейронные сети
+    \item Обработка естественного языка
+    \item Компьютерное зрение
+    \item и другие связанные темы
+\end{itemize}
+
+\textbf{Обоснование выбора:}
+\begin{itemize}
+    \item Единая тематика (информатика, ИИ)
+    \item Достаточный объем статей (>50,000)
+    \item Качественный текст с минимумом шума
+    \item Доступность через API
+    \item Существующие поисковые системы для сравнения
+\end{itemize}
+
+\subsection{Характеристики данных}
+
+\textbf{Структура исходных данных:}
+\begin{itemize}
+    \item Формат: JSON
+    \item Разметка: MediaWiki markup
+    \item Мета-информация: ID статьи, заголовок, URL, timestamp
+\end{itemize}
+
+\textbf{Элементы разметки:}
+\begin{itemize}
+    \item Заголовки: == Заголовок ==
+    \item Внутренние ссылки: [[Статья|текст]]
+    \item Внешние ссылки: [http://example.com текст]
+    \item Шаблоны: \{\{шаблон|параметры\}\}
+    \item HTML теги: <ref>, <math>, и др.
+    \item Таблицы, списки, форматирование
+\end{itemize}
+
+\pagebreak
+
+\section{Исходный код}
+
+\subsection{Архитектура системы}
+
+Система состоит из следующих модулей:
+
+\begin{enumerate}
+    \item \textbf{WikipediaCorpusDownloader} (Python)
+    \begin{itemize}
+        \item Получение списка статей через API
+        \item Рекурсивный обход подкатегорий
+        \item Скачивание содержимого статей
+        \item Сохранение в JSON формате
+    \end{itemize}
+    
+    \item \textbf{CorpusProcessor} (C++)
+    \begin{itemize}
+        \item Чтение JSON файлов
+        \item Парсинг Wiki-разметки
+        \item Извлечение чистого текста
+        \item Сбор статистики
+    \end{itemize}
+    
+    \item \textbf{WikiMarkupParser} (C++)
+    \begin{itemize}
+        \item Удаление шаблонов
+        \item Обработка ссылок
+        \item Очистка HTML тегов
+        \item Нормализация пробелов
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Ключевые алгоритмы}
+
+\subsubsection{Удаление вложенных шаблонов}
+
+Используется счетчик глубины вложенности для корректной обработки:
+
+\begin{verbatim}
+depth = 0
+for каждый символ:
+    if "{{": depth++
+    if "}}": depth--
+    if depth == 0: добавить в результат
+\end{verbatim}
+
+\subsubsection{Обработка ссылок}
+
+Внутренние ссылки [[текст]] преобразуются:
+\begin{itemize}
+    \item [[Статья]] → Статья
+    \item [[Статья|отображаемый текст]] → отображаемый текст
+\end{itemize}
+
+\subsubsection{Парсинг JSON без библиотек}
+
+Реализован простой парсер для извлечения строковых значений:
+\begin{itemize}
+    \item Поиск ключа в строке
+    \item Обработка escape-последовательностей
+    \item Извлечение значения между кавычками
+\end{itemize}
+
+\subsection{Структуры данных}
+
+Все структуры реализованы вручную без использования STL (кроме std::string для работы с UTF-8):
+
+\begin{verbatim}
+struct Document {
+    string id;           // Идентификатор
+    string title;        // Заголовок
+    string text;         // Извлеченный текст
+    string url;          // URL статьи
+    size_t raw_size;     // Размер исходных данных
+    size_t text_size;    // Размер текста
+};
+\end{verbatim}
+
+\pagebreak
+
+\subsection{Компиляция и запуск}
+
+\textbf{Требования:}
+\begin{itemize}
+    \item g++ с поддержкой C++11
+    \item Python 3.6+
+    \item библиотека requests: pip3 install requests
+\end{itemize}
+
+\textbf{Сборка:}
+\begin{verbatim}
+make
+\end{verbatim}
+
+\textbf{Скачивание корпуса:}
+\begin{verbatim}
+python3 download_corpus.py "Искусственный_интеллект" 50000 2
+\end{verbatim}
+
+\textbf{Обработка:}
+\begin{verbatim}
+./corpus_processor raw_data processed_data
+\end{verbatim}
+
+\textbf{Полный цикл:}
+\begin{verbatim}
+make full
+\end{verbatim}
+
+\pagebreak

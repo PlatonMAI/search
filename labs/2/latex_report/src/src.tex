@@ -1,0 +1,513 @@
+\section{Описание решения}
+
+\subsection{Выбранный метод токенизации}
+
+Для токенизации текстов был выбран \textbf{словарный метод} на основе разделителей с дополнительной нормализацией. 
+
+\subsubsection{Правила токенизации}
+
+\begin{enumerate}
+    \item \textbf{Разделители}
+    \begin{itemize}
+        \item Пробельные символы: пробел, табуляция, перевод строки
+        \item Знаки пунктуации: точка, запятая, точка с запятой, двоеточие
+        \item Скобки: круглые, квадратные, фигурные, угловые
+        \item Специальные символы: !, ?, ", ', -, \_, +, =, *, \&, \%, \$, \#, @, `, \~{}
+    \end{itemize}
+    
+    \item \textbf{Нормализация}
+    \begin{itemize}
+        \item Приведение к нижнему регистру (поддержка кириллицы и латиницы)
+        \item Удаление пунктуации внутри токенов
+        \item Фильтрация токенов по длине (минимум 2 символа, максимум 50)
+        \item Опциональное удаление чисел
+    \end{itemize}
+    
+    \item \textbf{Обработка UTF-8}
+    \begin{itemize}
+        \item Корректная обработка многобайтовых символов
+        \item Поддержка кириллицы (диапазон Unicode U+0400--U+04FF)
+        \item Корректное преобразование регистра для русских букв
+    \end{itemize}
+    
+    \item \textbf{Валидация токенов}
+    \begin{itemize}
+        \item Токен должен содержать хотя бы одну букву
+        \item Минимальная длина: 2 символа
+        \item Максимальная длина: 50 символов
+        \item Числовые токены отфильтровываются
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Достоинства метода}
+
+\begin{itemize}
+    \item \textbf{Простота реализации} --- понятные и прозрачные правила
+    \item \textbf{Высокая скорость} --- линейная сложность O(n) по длине текста
+    \item \textbf{Предсказуемость} --- детерминированный результат
+    \item \textbf{Поддержка UTF-8} --- корректная работа с многоязычными текстами
+    \item \textbf{Низкие требования к памяти} --- потоковая обработка без загрузки всего текста
+    \item \textbf{Настраиваемость} --- гибкие параметры фильтрации
+\end{itemize}
+
+\subsection{Недостатки метода}
+
+\begin{itemize}
+    \item \textbf{Составные слова} --- слова с дефисом разбиваются на части
+    \begin{itemize}
+        \item Пример: ``объектно-ориентированное'' → ``объектно'', ``ориентированное''
+    \end{itemize}
+    
+    \item \textbf{Сокращения} --- аббревиатуры могут терять точки
+    \begin{itemize}
+        \item Пример: ``т.д.'' → ``т'', ``д''
+    \end{itemize}
+    
+    \item \textbf{Числовые обозначения} --- теряется контекст чисел
+    \begin{itemize}
+        \item Пример: ``C++'' → ``c''
+    \end{itemize}
+    
+    \item \textbf{Email и URL} --- разбиваются на части
+    \begin{itemize}
+        \item Пример: ``user@example.com'' → ``user'', ``example'', ``com''
+    \end{itemize}
+    
+    \item \textbf{Отсутствие лемматизации} --- разные формы слова не приводятся к базовой
+    \begin{itemize}
+        \item Пример: ``программа'', ``программы'', ``программой'' --- разные токены
+    \end{itemize}
+\end{itemize}
+
+\pagebreak
+
+\section{Архитектура системы}
+
+\subsection{Компоненты}
+
+Система токенизации состоит из следующих компонентов:
+
+\begin{enumerate}
+    \item \textbf{Tokenizer} --- основной класс токенизации
+    \begin{itemize}
+        \item Метод \texttt{tokenize()} --- токенизация строки
+        \item Метод \texttt{tokenizeFile()} --- токенизация файла
+        \item Вспомогательные методы для нормализации
+    \end{itemize}
+    
+    \item \textbf{CorpusTokenizer} --- обработка всего корпуса
+    \begin{itemize}
+        \item Обход файлов в директории
+        \item Сбор статистики
+        \item Сохранение результатов
+    \end{itemize}
+    
+    \item \textbf{SimpleTokenizer} --- утилита командной строки
+    \begin{itemize}
+        \item Чтение из stdin
+        \item Вывод в stdout
+        \item Упрощенная версия для запросов
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Алгоритм токенизации}
+
+\begin{verbatim}
+Вход: текст (string)
+Выход: список токенов (vector<Token>)
+
+current_token = ""
+tokens = []
+position = 0
+
+для каждого символа c в тексте:
+    если c является частью UTF-8 последовательности:
+        добавить c к current_token
+    иначе если c является разделителем:
+        если current_token не пуст:
+            обработать current_token:
+                - удалить пунктуацию
+                - привести к нижнему регистру
+                - проверить валидность
+            если токен валидный:
+                добавить в tokens
+                position++
+            current_token = ""
+    иначе:
+        добавить c к current_token
+
+обработать последний current_token
+
+вернуть tokens
+\end{verbatim}
+
+\subsection{Обработка UTF-8}
+
+Для корректной обработки кириллицы реализован специальный механизм:
+
+\begin{itemize}
+    \item \textbf{Двухбайтовые символы} --- кириллица в UTF-8 кодируется двумя байтами
+    \item \textbf{Диапазон 0xD0--0xD1} --- первый байт русских букв
+    \item \textbf{Преобразование регистра}:
+    \begin{itemize}
+        \item А-П (0xD0 0x90--0x9F) → а-п (0xD0 0xB0--0xBF)
+        \item Р-Я (0xD0 0xA0--0xAF) → р-я (0xD1 0x80--0x8F)
+        \item Ё (0xD1 0x81) → ё (0xD1 0x91)
+    \end{itemize}
+\end{itemize}
+
+\pagebreak
+
+\section{Исходный код}
+
+\subsection{Основные классы}
+
+\subsubsection{Структура Token}
+
+\begin{lstlisting}[language=C++]
+struct Token {
+    string text;        // Текст токена
+    int position;       // Позиция в документе
+    string doc_id;      // ID документа
+};
+\end{lstlisting}
+
+\subsubsection{Класс Tokenizer}
+
+Основной класс для токенизации:
+
+\begin{lstlisting}[language=C++]
+class Tokenizer {
+private:
+    bool to_lowercase;
+    bool remove_punctuation;
+    bool remove_numbers;
+    int min_token_length;
+    int max_token_length;
+    
+    bool isAlpha(unsigned char c);
+    bool isDigit(unsigned char c);
+    bool isSeparator(unsigned char c);
+    string toLowerCase(const string& str);
+    string removePunctuation(const string& token);
+    bool isValidToken(const string& token);
+    
+public:
+    Tokenizer(bool lowercase = true, 
+              bool rem_punct = true, 
+              bool rem_nums = true, 
+              int min_len = 2, 
+              int max_len = 50);
+    
+    vector<Token> tokenize(const string& text, 
+                          const string& doc_id = "");
+    vector<Token> tokenizeFile(const string& filepath, 
+                               const string& doc_id = "");
+};
+\end{lstlisting}
+
+\subsubsection{Метод приведения к нижнему регистру}
+
+\begin{lstlisting}[language=C++]
+string toLowerCase(const string& str) {
+    string result;
+    for (size_t i = 0; i < str.length(); i++) {
+        unsigned char c = str[i];
+        
+        // Латиница
+        if (c >= 'A' && c <= 'Z') {
+            result += (c + 32);
+        }
+        // Кириллица: А-П
+        else if (c == 0xD0 && i + 1 < str.length()) {
+            unsigned char next = str[i + 1];
+            if (next >= 0x90 && next <= 0x9F) {
+                result += (char)0xD0;
+                result += (char)(next + 0x20);
+                i++;
+            }
+            // ... остальные случаи
+        }
+        else {
+            result += c;
+        }
+    }
+    return result;
+}
+\end{lstlisting}
+
+\subsection{Класс CorpusTokenizer}
+
+Класс для обработки всего корпуса документов:
+
+\begin{lstlisting}[language=C++]
+class CorpusTokenizer {
+private:
+    Tokenizer tokenizer;
+    TokenizationStats stats;
+    string input_dir;
+    string output_dir;
+    
+public:
+    CorpusTokenizer(const string& input, 
+                    const string& output);
+    
+    void processCorpus();
+    void printStatistics();
+    void saveStatistics(const string& filename);
+    TokenizationStats getStats() const;
+};
+\end{lstlisting}
+
+\subsection{Утилита командной строки}
+
+Упрощенная версия для токенизации запросов:
+
+\begin{lstlisting}[language=C++]
+int main() {
+    SimpleTokenizer tokenizer;
+    string line;
+    
+    while (getline(cin, line)) {
+        if (line.empty()) continue;
+        
+        vector<string> tokens = tokenizer.tokenize(line);
+        
+        for (size_t i = 0; i < tokens.size(); i++) {
+            cout << tokens[i];
+            if (i < tokens.size() - 1) cout << " ";
+        }
+        cout << endl;
+    }
+    
+    return 0;
+}
+\end{lstlisting}
+
+\pagebreak
+
+\section{Компиляция и использование}
+
+\subsection{Требования}
+
+\begin{itemize}
+    \item g++ с поддержкой C++11
+    \item make
+    \item Python 3.6+ (для анализа)
+    \item matplotlib (опционально, для графиков)
+\end{itemize}
+
+\subsection{Компиляция}
+
+\begin{verbatim}
+make all
+\end{verbatim}
+
+Эта команда создаст два исполняемых файла:
+\begin{itemize}
+    \item \texttt{tokenizer} --- обработка корпуса
+    \item \texttt{tokenize\_query} --- утилита командной строки
+\end{itemize}
+
+\subsection{Использование}
+
+\subsubsection{Токенизация корпуса}
+
+\begin{verbatim}
+./tokenizer <input_dir> <output_dir>
+
+Пример:
+./tokenizer processed_data tokenized_data
+\end{verbatim}
+
+\subsubsection{Токенизация запроса}
+
+\begin{verbatim}
+echo "машинное обучение" | ./tokenize_query
+
+Вывод:
+машинное обучение
+\end{verbatim}
+
+Можно использовать в пайплайнах:
+
+\begin{verbatim}
+cat queries.txt | ./tokenize_query > tokenized_queries.txt
+\end{verbatim}
+
+\subsection{Анализ результатов}
+
+\begin{verbatim}
+python3 analyze_tokens.py tokenized_data
+\end{verbatim}
+
+Эта команда выполнит:
+\begin{itemize}
+    \item Подсчет статистики
+    \item Частотный анализ
+    \item Поиск проблемных токенов
+    \item Генерацию графиков (если установлен matplotlib)
+\end{itemize}
+
+\pagebreak
+
+\section{План тестирования}
+
+\subsection{Тест 1: Базовая токенизация}
+
+\textbf{Цель:} Проверить корректность основного процесса токенизации.
+
+\textbf{Входные данные:}
+\begin{verbatim}
+Искусственный интеллект (ИИ) - это наука о создании
+интеллектуальных машин. Машинное обучение является 
+подобластью ИИ.
+\end{verbatim}
+
+\textbf{Ожидаемый результат:}
+\begin{verbatim}
+искусственный
+интеллект
+ии
+это
+наука
+создании
+интеллектуальных
+машин
+машинное
+обучение
+является
+подобластью
+ии
+\end{verbatim}
+
+\textbf{Критерий успеха:} Все слова извлечены, приведены к нижнему регистру, пунктуация удалена.
+
+\subsection{Тест 2: Обработка специальных символов}
+
+\textbf{Цель:} Проверить фильтрацию специальных символов.
+
+\textbf{Входные данные:}
+\begin{verbatim}
+Email: test@example.com
+URL: https://wikipedia.org
+Символы: #хэштег @mention $100
+\end{verbatim}
+
+\textbf{Ожидаемый результат:}
+\begin{verbatim}
+email
+test
+example
+com
+url
+https
+wikipedia
+org
+символы
+хэштег
+mention
+\end{verbatim}
+
+\textbf{Критерий успеха:} Спецсимволы удалены, email и URL разбиты на части.
+
+\subsection{Тест 3: Поддержка UTF-8}
+
+\textbf{Цель:} Проверить корректную обработку кириллицы и латиницы.
+
+\textbf{Входные данные:}
+\begin{verbatim}
+Программирование на PYTHON и C++.
+Объектно-ориентированное программирование (ООП).
+\end{verbatim}
+
+\textbf{Ожидаемый результат:}
+\begin{verbatim}
+программирование
+на
+python
+объектно
+ориентированное
+программирование
+ооп
+\end{verbatim}
+
+\textbf{Критерий успеха:} Кириллица и латиница обработаны корректно, приведены к нижнему регистру.
+
+\subsection{Тест 4: Токенизация запросов (stdin/stdout)}
+
+\textbf{Цель:} Проверить работу утилиты командной строки.
+
+\textbf{Команды:}
+\begin{verbatim}
+echo "машинное обучение" | ./tokenize_query
+echo "алгоритмы сортировки и поиска" | ./tokenize_query
+\end{verbatim}
+
+\textbf{Ожидаемый результат:}
+\begin{verbatim}
+машинное обучение
+алгоритмы сортировки поиска
+\end{verbatim}
+
+\textbf{Критерий успеха:} Запросы токенизированы, стоп-слова удалены.
+
+\subsection{Тест 5: Производительность}
+
+\textbf{Цель:} Измерить скорость токенизации на большом корпусе.
+
+\textbf{Входные данные:} Корпус из 1000+ документов.
+
+\textbf{Метрики:}
+\begin{itemize}
+    \item Время обработки (секунды)
+    \item Скорость обработки (КБ/сек)
+    \item Количество токенов в секунду
+\end{itemize}
+
+\textbf{Критерий успеха:} Скорость обработки > 1000 КБ/сек.
+
+\subsection{Тест 6: Граничные случаи}
+
+\textbf{Цель:} Проверить обработку граничных случаев.
+
+\textbf{Входные данные:}
+\begin{verbatim}
+a
+ab
+очень-длинный-токен-с-множеством-дефисов
+123456789
+!@#$%^&*()
+\end{verbatim}
+
+\textbf{Ожидаемое поведение:}
+\begin{itemize}
+    \item \texttt{a} --- отфильтрован (слишком короткий)
+    \item \texttt{ab} --- сохранен
+    \item Длинный токен --- разбит на части
+    \item Числа --- отфильтрованы
+    \item Спецсимволы --- удалены
+\end{itemize}
+
+\textbf{Критерий успеха:} Программа не падает, результат предсказуем.
+
+\subsection{Тест 7: Регистронезависимость}
+
+\textbf{Цель:} Проверить корректность приведения к нижнему регистру.
+
+\textbf{Входные данные:}
+\begin{verbatim}
+МАШИННОЕ ОБУЧЕНИЕ Нейронные Сети
+\end{verbatim}
+
+\textbf{Ожидаемый результат:}
+\begin{verbatim}
+машинное
+обучение
+нейронные
+сети
+\end{verbatim}
+
+\textbf{Критерий успеха:} Все токены в нижнем регистре.
+
+\pagebreak

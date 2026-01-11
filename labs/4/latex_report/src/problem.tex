@@ -1,0 +1,39 @@
+\CWHeader{Лабораторная работа \textnumero 4 \enquote{Лемматизация}}
+
+\section*{Задание}
+
+Добавить в созданную поисковую систему лемматизацию.
+
+\subsection*{Требования}
+
+\begin{itemize}
+    \item Реализовать лемматизацию токенов
+    \item В простейшем случае --- поиск без учёта словоформ
+    \item В сложном случае --- давать бонус за точное совпадение слов
+    \item Лемматизацию можно добавлять на этапе индексации или выполнения запроса
+\end{itemize}
+
+\subsection*{Оценка качества}
+
+В отчёте должна быть включена оценка качества поиска после внедрения лемматизации:
+
+\begin{itemize}
+    \item Стало ли лучше?
+    \item Изучить запросы, где качество ухудшилось
+    \item Объяснить причину ухудшения
+    \item Предложить способы улучшения качества
+\end{itemize}
+
+\subsection*{Метрики оценки}
+
+Для оценки качества использовать:
+
+\begin{itemize}
+    \item Precision@K
+    \item Recall@K  
+    \item MAP (Mean Average Precision)
+    \item NDCG@K (Normalized Discounted Cumulative Gain)
+    \item MRR (Mean Reciprocal Rank)
+\end{itemize}
+
+\pagebreak
